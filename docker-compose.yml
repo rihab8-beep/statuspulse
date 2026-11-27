@@ -1,0 +1,20 @@
+services:
+  db:
+    image: postgres:16
+    container_name: status-db
+    env_file: .env
+    ports:
+      - "5433:5432"  # optionnel : pour se connecter depuis Windows, à retirer si le port est déjà pris
+    volumes:
+      - db_data:/var/lib/postgresql/data
+      # À décommenter quand db/init.sql existe (voir note ci-dessous)
+      # - ./db/init.sql:/docker-entrypoint-initdb.d/init.sql
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U $${POSTGRES_USER} -d $${POSTGRES_DB}"]
+      interval: 5s
+      timeout: 5s
+      retries: 10
+    restart: unless-stopped
+
+volumes:
+  db_data:
