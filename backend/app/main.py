@@ -40,3 +40,27 @@ async def health():
     except Exception:
         raise HTTPException(status_code=503, detail="database unavailable")
     return {"status": "ok"}
+ServiceStatus = Literal["UP", "DEGRADED", "DOWN"]
+
+
+class ServiceCreate(BaseModel):
+    name: str = Field(min_length=1, max_length=100)
+    current_status: ServiceStatus = "UP"
+
+
+@app.get("/services")
+async def list_services():
+    async with pool.connection() as conn:
+        cur = await conn.execute("SELECT * FROM services ORDER BY name")
+        return await cur.fetchall()
+
+
+@app.post("/services", status_code=201)
+async def create_service(body: ServiceCreate):
+    async with pool.connection() as conn:
+        cur = await conn.execute(
+            "INSERT INTO services (name, current_status) VALUES (%s, %s) "
+            "RETURNING *",
+            (body.name, body.current_status),
+        )
+        return await cur.fetchone()
