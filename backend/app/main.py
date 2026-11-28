@@ -2,77 +2,28 @@ import os
 from contextlib import asynccontextmanager
 from typing import Literal, Optional
 
-from fastapi import FastAPI, HTTPException, Query
+from fastapi import FastAPI, HTTPException
+from fastapi.exceptions import RequestValidationError
 from fastapi.middleware.cors import CORSMiddleware
+from fastapi.responses import JSONResponse
 from psycopg.rows import dict_row
 from psycopg_pool import AsyncConnectionPool
 from pydantic import BaseModel, Field
+from starlette.exceptions import HTTPException as StarletteHTTPException
 
 DATABASE_URL = os.environ["DATABASE_URL"]
-CORS_ORIGINS = [o.strip() for o in os.getenv("CORS_ORIGIN", "*").split(",")]
+CORS_ORIGINS = [o.strip() for o in os.getenv("CORS_ORIGIN", "http://localhost:3000").split(",")]
 
-pool = AsyncConnectionPool(
-    DATABASE_URL, open=False, kwargs={"row_factory": dict_row}
-)
-
-
-@asynccontextmanager
-async def lifespan(_: FastAPI):
-    await pool.open()
-    yield
-    await pool.close()
-
-
-app = FastAPI(title="StatusPulse incident-api", lifespan=lifespan)
-app.add_middleware(
-    CORSMiddleware,
-    allow_origins=CORS_ORIGINS,
-    allow_methods=["*"],
-    allow_headers=["*"],
-)
-
-
-@app.get("/health")
-async def health():
-    try:
-        async with pool.connection() as conn:
-            await conn.execute("SELECT 1")
-    except Exception:
-        raise HTTPException(status_code=503, detail="database unavailable")
-    return {"status": "ok"}
+# Valeurs autorisées (API.md et init.sql)
 ServiceStatus = Literal["UP", "DEGRADED", "DOWN"]
-
-
-class ServiceCreate(BaseModel):
-    name: str = Field(min_length=1, max_length=100)
-    current_status: ServiceStatus = "UP"
-
-
-@app.get("/services")
-async def list_services():
-    async with pool.connection() as conn:
-        cur = await conn.execute("SELECT * FROM services ORDER BY name")
-        return await cur.fetchall()
-
-
-@app.post("/services", status_code=201)
-async def create_service(body: ServiceCreate):
-    async with pool.connection() as conn:
-        cur = await conn.execute(
-            "INSERT INTO services (name, current_status) VALUES (%s, %s) "
-            "RETURNING *",
-            (body.name, body.current_status),
-        )
-        return await cur.fetchone()
 Severity = Literal["minor", "major", "critical"]
-
 INCIDENT_ACTIVE = "active"
 INCIDENT_RESOLVED = "resolved"
 
-# Gravité d'un incident actif -> statut du service
+# Règle métier (API.md) : gravité d'un incident actif -> statut du service
 SEVERITY_TO_STATUS = {
     "minor": "DEGRADED",
-    "major": "DEGRADED",
+    "major": "DOWN",
     "critical": "DOWN",
 }
 STATUS_RANK = {"UP": 0, "DEGRADED": 1, "DOWN": 2}
@@ -86,6 +37,48 @@ def compute_status(severities: list[str]) -> str:
         if STATUS_RANK[status] > STATUS_RANK[worst]:
             worst = status
     return worst
+
+
+pool = AsyncConnectionPool(
+    DATABASE_URL, open=False, kwargs={"row_factory": dict_row}
+)
+
+
+@asynccontextmanager
+async def lifespan(_: FastAPI):
+    await pool.open()
+    yield
+    await pool.close()
+
+
+app = FastAPI(title="StatusPulse backend", lifespan=lifespan)
+app.add_middleware(
+    CORSMiddleware,
+    allow_origins=CORS_ORIGINS,
+    allow_methods=["*"],
+    allow_headers=["*"],
+)
+
+
+# Format d'erreur du contrat (API.md) : {"error": "message"}
+@app.exception_handler(StarletteHTTPException)
+async def http_error_handler(_, exc: StarletteHTTPException):
+    return JSONResponse(status_code=exc.status_code, content={"error": str(exc.detail)})
+
+
+@app.exception_handler(RequestValidationError)
+async def validation_error_handler(_, exc: RequestValidationError):
+    first = exc.errors()[0]
+    field = ".".join(str(p) for p in first["loc"] if p != "body")
+    return JSONResponse(
+        status_code=400,
+        content={"error": f"invalid data: {field}: {first['msg']}"},
+    )
+
+
+class ServiceCreate(BaseModel):
+    name: str = Field(min_length=1, max_length=100)
+    current_status: ServiceStatus = "UP"
 
 
 class IncidentCreate(BaseModel):
@@ -110,24 +103,44 @@ async def refresh_service_status(cur, service_id) -> dict:
     return await cur.fetchone()
 
 
+@app.get("/health")
+async def health():
+    try:
+        async with pool.connection() as conn:
+            await conn.execute("SELECT 1")
+    except Exception:
+        raise HTTPException(status_code=503, detail="database unavailable")
+    return {"status": "ok"}
+
+
+@app.get("/services")
+async def list_services():
+    async with pool.connection() as conn:
+        cur = await conn.execute("SELECT * FROM services ORDER BY name")
+        return await cur.fetchall()
+
+
+@app.post("/services", status_code=201)
+async def create_service(body: ServiceCreate):
+    async with pool.connection() as conn:
+        cur = await conn.execute(
+            "INSERT INTO services (name, current_status) VALUES (%s, %s) "
+            "RETURNING *",
+            (body.name, body.current_status),
+        )
+        return await cur.fetchone()
+
+
 @app.get("/incidents")
-async def list_incidents(
-    service_id: Optional[int] = None,
-    status: Optional[Literal["active", "resolved"]] = None,
-    limit: int = Query(100, ge=1, le=500),
-):
-    query = "SELECT * FROM incidents WHERE TRUE"
+async def list_incidents(service_id: Optional[int] = None):
+    query = "SELECT * FROM incidents"
     params: list = []
     if service_id is not None:
-        query += " AND service_id = %s"
+        query += " WHERE service_id = %s"
         params.append(service_id)
-    if status is not None:
-        query += " AND status = %s"
-        params.append(status)
-    query += " ORDER BY created_at DESC LIMIT %s"
-    params.append(limit)
+    query += " ORDER BY created_at DESC, id DESC"
     async with pool.connection() as conn:
-        cur = await conn.execute(query, params)
+        cur = await conn.execute(query, params or None)
         return await cur.fetchall()
 
 
@@ -162,7 +175,7 @@ async def resolve_incident(incident_id: int):
             if incident is None:
                 raise HTTPException(status_code=404, detail="incident not found")
             if incident["status"] == INCIDENT_RESOLVED:
-                raise HTTPException(status_code=409, detail="incident already resolved")
+                raise HTTPException(status_code=400, detail="incident already resolved")
             await cur.execute(
                 "UPDATE incidents SET status = %s, resolved_at = now() "
                 "WHERE id = %s RETURNING *",
