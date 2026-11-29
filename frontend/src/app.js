@@ -12,8 +12,8 @@ const MOCK_INCIDENTS = [
     service_id: 3,
     service_name: "Base Utilisateurs",
     title: "Timeout de connexion sur le pool principal",
-    severity: "CRITICAL",
-    status: "OPEN",
+    severity: "critical",
+    status: "active",
     created_at: "2026-11-28T10:20:00Z",
     resolved_at: null
   },
@@ -22,8 +22,8 @@ const MOCK_INCIDENTS = [
     service_id: 2,
     service_name: "Service Paiement",
     title: "Latence élevée sur la passerelle carte",
-    severity: "MEDIUM",
-    status: "OPEN",
+    severity: "minor",
+    status: "active",
     created_at: "2026-11-28T10:15:00Z",
     resolved_at: null
   }
@@ -57,6 +57,7 @@ function formatDate(isoString) {
 
 function renderServices(services) {
   servicesGrid.innerHTML = "";
+  const previous = serviceSelect.value;
   serviceSelect.innerHTML = "";
 
   if (!services.length) {
@@ -94,6 +95,7 @@ function renderServices(services) {
     option.textContent = service.name;
     serviceSelect.appendChild(option);
   }
+  if (previous) serviceSelect.value = previous;
 }
 
 function renderIncidents(incidents, services) {
@@ -108,7 +110,7 @@ function renderIncidents(incidents, services) {
 
   for (const incident of incidents) {
     const item = document.createElement("div");
-    const isResolved = incident.status === "RESOLVED";
+    const isResolved = incident.status === "resolved";
     item.className = `incident-item ${isResolved ? "resolved" : ""}`;
 
     const details = document.createElement("div");
@@ -163,6 +165,15 @@ async function loadDashboard() {
   }
 }
 
+async function apiError(res) {
+  let msg = `Erreur API (${res.status})`;
+  try {
+    const data = await res.json();
+    if (data.error) msg = data.error;
+  } catch {}
+  return new Error(msg);
+}
+
 async function handleCreateIncident(event) {
   event.preventDefault();
 
@@ -180,12 +191,12 @@ async function handleCreateIncident(event) {
       service_name: targetService ? targetService.name : `Service #${serviceId}`,
       title,
       severity,
-      status: "OPEN",
+      status: "active",
       created_at: new Date().toISOString(),
       resolved_at: null
     });
     if (targetService) {
-      targetService.current_status = severity === "CRITICAL" ? "DOWN" : "DEGRADED";
+      targetService.current_status = severity === "minor" ? "DEGRADED" : "DOWN";
       targetService.updated_at = new Date().toISOString();
     }
     incidentForm.reset();
@@ -201,7 +212,7 @@ async function handleCreateIncident(event) {
     });
 
     if (!res.ok) {
-      throw new Error(`Erreur API (${res.status})`);
+      throw await apiError(res);
     }
 
     incidentForm.reset();
@@ -215,10 +226,10 @@ async function handleResolveIncident(incidentId) {
   if (useMockFallback) {
     const inc = mockIncidents.find((i) => i.id === incidentId);
     if (inc) {
-      inc.status = "RESOLVED";
+      inc.status = "resolved";
       inc.resolved_at = new Date().toISOString();
       const remainingOpen = mockIncidents.some(
-        (i) => i.service_id === inc.service_id && i.status === "OPEN"
+        (i) => i.service_id === inc.service_id && i.status === "active"
       );
       const svc = mockServices.find((s) => s.id === inc.service_id);
       if (svc && !remainingOpen) {
@@ -236,7 +247,7 @@ async function handleResolveIncident(incidentId) {
     });
 
     if (!res.ok) {
-      throw new Error(`Erreur API (${res.status})`);
+      throw await apiError(res);
     }
 
     await loadDashboard();
@@ -249,3 +260,4 @@ incidentForm.addEventListener("submit", handleCreateIncident);
 refreshBtn.addEventListener("click", loadDashboard);
 
 loadDashboard();
+setInterval(loadDashboard, 10000);
