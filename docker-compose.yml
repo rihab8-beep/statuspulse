@@ -1,19 +1,43 @@
 services:
   db:
-    image: postgres:16
+    build: ./db
     container_name: status-db
     env_file: .env
     ports:
-      - "5433:5432"  # optionnel : pour se connecter depuis Windows, à retirer si le port est déjà pris
+      - "5433:5432"
     volumes:
       - db_data:/var/lib/postgresql/data
-      # À décommenter quand db/init.sql existe (voir note ci-dessous)
-      # - ./db/init.sql:/docker-entrypoint-initdb.d/init.sql
     healthcheck:
       test: ["CMD-SHELL", "pg_isready -U $${POSTGRES_USER} -d $${POSTGRES_DB}"]
       interval: 5s
       timeout: 5s
       retries: 10
+    restart: unless-stopped
+
+  backend:
+    build: ./backend
+    container_name: incident-api
+    env_file: .env
+    ports:
+      - "8000:8000"
+    depends_on:
+      db:
+        condition: service_healthy
+    healthcheck:
+      test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://localhost:8000/health')"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+    restart: unless-stopped
+
+  frontend:
+    build: ./frontend
+    container_name: status-ui
+    ports:
+      - "3000:80"
+    depends_on:
+      backend:
+        condition: service_healthy
     restart: unless-stopped
 
 volumes:
