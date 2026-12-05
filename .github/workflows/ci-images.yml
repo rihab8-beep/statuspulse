@@ -54,7 +54,8 @@ jobs:
             dockle_ignore: "CIS-DI-0001,CIS-DI-0005,CIS-DI-0006,CIS-DI-0010,DKL-DI-0005"
 
     steps:
-      - uses: actions/checkout@v4
+      - name: Checkout
+        uses: actions/checkout@v4
 
       - name: Vérifier la présence du Dockerfile
         id: exists
@@ -85,6 +86,7 @@ jobs:
           echo "Exceptions Dockle : ${{ matrix.dockle_ignore }}"
 
           docker run --rm \
+            -v /var/run/docker.sock:/var/run/docker.sock \
             goodwithtech/dockle:v0.4.14 \
             --accept-key "${{ matrix.dockle_ignore }}" \
             --exit-code 1 \
