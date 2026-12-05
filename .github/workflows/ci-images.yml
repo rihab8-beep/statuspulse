@@ -1,0 +1,118 @@
+name: Images Security
+
+on:
+  push:
+    branches: [feature/safae-ci-images]
+    paths:
+      - "backend/**"
+      - "frontend/**"
+      - "db/**"
+      - ".github/workflows/ci-images.yml"
+      - ".trivyignore"
+      - ".hadolint.yaml"
+  pull_request:
+    branches: [main]
+    paths:
+      - "backend/**"
+      - "frontend/**"
+      - "db/**"
+      - ".github/workflows/ci-images.yml"
+      - ".trivyignore"
+      - ".hadolint.yaml"
+
+permissions:
+  contents: read
+
+concurrency:
+  group: images-security-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  images-security:
+    name: images-security (${{ matrix.name }})
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - name: api
+            dir: backend
+            root_check: "true"
+            dockle_ignore: "CIS-DI-0005"
+          - name: ui
+            dir: frontend
+            root_check: "true"
+            # CIS-DI-0010 : fausse alerte sur KEY_SHA512 (empreinte de clé publique de l'image Nginx, pas un secret)
+            dockle_ignore: "CIS-DI-0005,CIS-DI-0010"
+          # Image officielle PostgreSQL : démarre en root puis bascule sur l'utilisateur postgres,
+          # et son HEALTHCHECK est défini dans docker-compose. Exceptions documentées ici.
+          - name: db
+            dir: db
+            root_check: "false"
+            dockle_ignore: "CIS-DI-0001,CIS-DI-0005,CIS-DI-0006"
+
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Vérifier la présence du Dockerfile
+        id: exists
+        run: |
+          if [ -f "${{ matrix.dir }}/Dockerfile" ]; then
+            echo "found=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "found=false" >> "$GITHUB_OUTPUT"
+            echo "::warning::${{ matrix.dir }}/Dockerfile absent : job ignoré"
+          fi
+
+      - name: Hadolint (lint du Dockerfile)
+        if: steps.exists.outputs.found == 'true'
+        uses: hadolint/hadolint-action@v3.1.0
+        with:
+          dockerfile: ${{ matrix.dir }}/Dockerfile
+          config: .hadolint.yaml
+          failure-threshold: warning
+
+      - name: Build de l'image (sans publication)
+        if: steps.exists.outputs.found == 'true'
+        run: docker build -t statuspulse-${{ matrix.name }}:ci ${{ matrix.dir }}
+
+      - name: Dockle (bonnes pratiques de l'image)
+        if: steps.exists.outputs.found == 'true'
+        run: |
+          docker run --rm \
+            -v /var/run/docker.sock:/var/run/docker.sock \
+            -e DOCKLE_IGNORES="${{ matrix.dockle_ignore }}" \
+            goodwithtech/dockle:v0.4.14 \
+            --exit-code 1 --exit-level warn \
+            statuspulse-${{ matrix.name }}:ci
+
+      - name: Trivy (CVE CRITICAL non corrigées)
+        if: steps.exists.outputs.found == 'true'
+        uses: aquasecurity/trivy-action@0.28.0
+        with:
+          image-ref: statuspulse-${{ matrix.name }}:ci
+          severity: CRITICAL
+          ignore-unfixed: true
+          exit-code: "1"
+          trivyignores: .trivyignore
+          format: table
+
+      - name: Vérifier que le conteneur ne tourne pas en root
+        if: steps.exists.outputs.found == 'true' && matrix.root_check == 'true'
+        run: |
+          uid=$(docker run --rm --entrypoint id "statuspulse-${{ matrix.name }}:ci" -u)
+          echo "UID dans le conteneur : $uid"
+          if [ "$uid" = "0" ]; then
+            echo "::error::L'image ${{ matrix.name }} tourne en root"
+            exit 1
+          fi
+
+      - name: Vérifier la présence du HEALTHCHECK
+        if: steps.exists.outputs.found == 'true' && matrix.root_check == 'true'
+        run: |
+          hc=$(docker inspect --format '{{json .Config.Healthcheck}}' "statuspulse-${{ matrix.name }}:ci")
+          echo "HEALTHCHECK : $hc"
+          if [ "$hc" = "null" ]; then
+            echo "::error::L'image ${{ matrix.name }} n'a pas de HEALTHCHECK"
+            exit 1
+          fi
