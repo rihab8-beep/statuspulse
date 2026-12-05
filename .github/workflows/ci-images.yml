@@ -1,3 +1,4 @@
+
 name: Images Security
 
 on:
@@ -39,17 +40,18 @@ jobs:
             dir: backend
             root_check: "true"
             dockle_ignore: "CIS-DI-0005"
+
           - name: ui
             dir: frontend
             root_check: "true"
-            # CIS-DI-0010 : fausse alerte sur KEY_SHA512 (empreinte de clé publique de l'image Nginx, pas un secret)
+            # Exception documentée : empreinte de clé publique Nginx
             dockle_ignore: "CIS-DI-0005,CIS-DI-0010"
-          # Image officielle PostgreSQL : démarre en root puis bascule sur l'utilisateur postgres,
-          # et son HEALTHCHECK est défini dans docker-compose. Exceptions documentées ici.
+
           - name: db
             dir: db
             root_check: "false"
-            dockle_ignore: "CIS-DI-0001,CIS-DI-0005,CIS-DI-0006"
+            # Exception documentée : empreinte de clé publique PostgreSQL
+            dockle_ignore: "CIS-DI-0001,CIS-DI-0005,CIS-DI-0006,CIS-DI-0010"
 
     steps:
       - uses: actions/checkout@v4
