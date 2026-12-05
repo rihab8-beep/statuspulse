@@ -41,20 +41,23 @@ jobs:
           - name: api
             dir: backend
             root_check: "true"
-            dockle_ignore: "CIS-DI-0005,DKL-DI-0005"
+            dockle_ignore: ""
+            dockle_accept_keys: ""
 
           - name: ui
             dir: frontend
             root_check: "true"
-            dockle_ignore: "CIS-DI-0005,CIS-DI-0010"
+            dockle_ignore: ""
+            dockle_accept_keys: "KEY_SHA512"
 
           - name: db
             dir: db
             root_check: "false"
-            dockle_ignore: "CIS-DI-0001,CIS-DI-0005,CIS-DI-0006,CIS-DI-0010,DKL-DI-0005"
+            dockle_ignore: "CIS-DI-0001,CIS-DI-0006,DKL-DI-0005"
+            dockle_accept_keys: "key"
 
     steps:
-      - name: Checkout
+      - name: Checkout du dépôt
         uses: actions/checkout@v4
 
       - name: Vérifier la présence du Dockerfile
@@ -82,16 +85,21 @@ jobs:
 
       - name: Dockle (bonnes pratiques de l'image)
         if: steps.exists.outputs.found == 'true'
+        env:
+          DOCKLE_IGNORES: ${{ matrix.dockle_ignore }}
+          DOCKLE_ACCEPT_KEYS: ${{ matrix.dockle_accept_keys }}
         run: |
-          echo "Exceptions Dockle : ${{ matrix.dockle_ignore }}"
+          echo "Exceptions Dockle : $DOCKLE_IGNORES"
+          echo "Clés acceptées : $DOCKLE_ACCEPT_KEYS"
 
           docker run --rm \
             -v /var/run/docker.sock:/var/run/docker.sock \
+            -e DOCKLE_IGNORES \
+            -e DOCKLE_ACCEPT_KEYS \
             goodwithtech/dockle:v0.4.14 \
-            --accept-key "${{ matrix.dockle_ignore }}" \
             --exit-code 1 \
             --exit-level warn \
-            statuspulse-${{ matrix.name }}:ci
+            "statuspulse-${{ matrix.name }}:ci"
 
       - name: Trivy (CVE CRITICAL non corrigées)
         if: steps.exists.outputs.found == 'true'
