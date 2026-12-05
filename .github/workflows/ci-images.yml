@@ -41,20 +41,14 @@ jobs:
           - name: api
             dir: backend
             root_check: "true"
-            dockle_ignore: ""
-            dockle_accept_keys: ""
 
           - name: ui
             dir: frontend
             root_check: "true"
-            dockle_ignore: ""
-            dockle_accept_keys: "KEY_SHA512"
 
           - name: db
             dir: db
             root_check: "false"
-            dockle_ignore: "CIS-DI-0001,CIS-DI-0006,DKL-DI-0005"
-            dockle_accept_keys: "key"
 
     steps:
       - name: Checkout du dépôt
@@ -85,21 +79,39 @@ jobs:
 
       - name: Dockle (bonnes pratiques de l'image)
         if: steps.exists.outputs.found == 'true'
-        env:
-          DOCKLE_IGNORES: ${{ matrix.dockle_ignore }}
-          DOCKLE_ACCEPT_KEYS: ${{ matrix.dockle_accept_keys }}
         run: |
-          echo "Exceptions Dockle : $DOCKLE_IGNORES"
-          echo "Clés acceptées : $DOCKLE_ACCEPT_KEYS"
+          echo "Analyse Dockle : ${{ matrix.name }}"
 
-          docker run --rm \
-            -v /var/run/docker.sock:/var/run/docker.sock \
-            -e DOCKLE_IGNORES \
-            -e DOCKLE_ACCEPT_KEYS \
-            goodwithtech/dockle:v0.4.14 \
-            --exit-code 1 \
-            --exit-level warn \
-            "statuspulse-${{ matrix.name }}:ci"
+          if [ "${{ matrix.name }}" = "api" ]; then
+            docker run --rm \
+              -v /var/run/docker.sock:/var/run/docker.sock \
+              goodwithtech/dockle:v0.4.14 \
+              --ignore DKL-DI-0005 \
+              --exit-code 1 \
+              --exit-level warn \
+              "statuspulse-${{ matrix.name }}:ci"
+
+          elif [ "${{ matrix.name }}" = "ui" ]; then
+            docker run --rm \
+              -v /var/run/docker.sock:/var/run/docker.sock \
+              goodwithtech/dockle:v0.4.14 \
+              --accept-key KEY_SHA512 \
+              --exit-code 1 \
+              --exit-level warn \
+              "statuspulse-${{ matrix.name }}:ci"
+
+          elif [ "${{ matrix.name }}" = "db" ]; then
+            docker run --rm \
+              -v /var/run/docker.sock:/var/run/docker.sock \
+              goodwithtech/dockle:v0.4.14 \
+              --ignore CIS-DI-0001 \
+              --ignore CIS-DI-0006 \
+              --ignore DKL-DI-0005 \
+              --accept-key key \
+              --exit-code 1 \
+              --exit-level warn \
+              "statuspulse-${{ matrix.name }}:ci"
+          fi
 
       - name: Trivy (CVE CRITICAL non corrigées)
         if: steps.exists.outputs.found == 'true'
