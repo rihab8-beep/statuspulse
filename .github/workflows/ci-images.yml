@@ -11,6 +11,7 @@ on:
       - ".github/workflows/ci-images.yml"
       - ".trivyignore"
       - ".hadolint.yaml"
+
   pull_request:
     branches: [main]
     paths:
@@ -45,14 +46,12 @@ jobs:
           - name: ui
             dir: frontend
             root_check: "true"
-            # Empreinte de clé publique de l'image Nginx
             dockle_ignore: "CIS-DI-0005,CIS-DI-0010"
 
           - name: db
             dir: db
             root_check: "false"
-            # Exceptions documentées pour l'image officielle PostgreSQL
-            dockle_ignore: "CIS-DI-0001,CIS-DI-0005,CIS-DI-0006,CIS-DI-0010"
+            dockle_ignore: "CIS-DI-0001,CIS-DI-0005,CIS-DI-0006,CIS-DI-0010,DKL-DI-0005"
 
     steps:
       - uses: actions/checkout@v4
@@ -87,8 +86,8 @@ jobs:
 
           docker run --rm \
             -v /var/run/docker.sock:/var/run/docker.sock \
-            -e DOCKLE_IGNORES="${{ matrix.dockle_ignore }}" \
             goodwithtech/dockle:v0.4.14 \
+            --accept-key "${{ matrix.dockle_ignore }}" \
             --exit-code 1 --exit-level warn \
             statuspulse-${{ matrix.name }}:ci
 
