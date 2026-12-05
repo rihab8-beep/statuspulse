@@ -32,6 +32,7 @@ jobs:
   images-security:
     name: images-security (${{ matrix.name }})
     runs-on: ubuntu-latest
+
     strategy:
       fail-fast: false
       matrix:
@@ -44,13 +45,13 @@ jobs:
           - name: ui
             dir: frontend
             root_check: "true"
-            # Exception documentée : empreinte de clé publique Nginx
+            # Empreinte de clé publique de l'image Nginx
             dockle_ignore: "CIS-DI-0005,CIS-DI-0010"
 
           - name: db
             dir: db
             root_check: "false"
-            # Exception documentée : empreinte de clé publique PostgreSQL
+            # Exceptions documentées pour l'image officielle PostgreSQL
             dockle_ignore: "CIS-DI-0001,CIS-DI-0005,CIS-DI-0006,CIS-DI-0010"
 
     steps:
@@ -76,11 +77,14 @@ jobs:
 
       - name: Build de l'image (sans publication)
         if: steps.exists.outputs.found == 'true'
-        run: docker build -t statuspulse-${{ matrix.name }}:ci ${{ matrix.dir }}
+        run: |
+          docker build -t statuspulse-${{ matrix.name }}:ci ${{ matrix.dir }}
 
       - name: Dockle (bonnes pratiques de l'image)
         if: steps.exists.outputs.found == 'true'
         run: |
+          echo "Exceptions Dockle : ${{ matrix.dockle_ignore }}"
+
           docker run --rm \
             -v /var/run/docker.sock:/var/run/docker.sock \
             -e DOCKLE_IGNORES="${{ matrix.dockle_ignore }}" \
@@ -103,7 +107,9 @@ jobs:
         if: steps.exists.outputs.found == 'true' && matrix.root_check == 'true'
         run: |
           uid=$(docker run --rm --entrypoint id "statuspulse-${{ matrix.name }}:ci" -u)
+
           echo "UID dans le conteneur : $uid"
+
           if [ "$uid" = "0" ]; then
             echo "::error::L'image ${{ matrix.name }} tourne en root"
             exit 1
@@ -113,7 +119,9 @@ jobs:
         if: steps.exists.outputs.found == 'true' && matrix.root_check == 'true'
         run: |
           hc=$(docker inspect --format '{{json .Config.Healthcheck}}' "statuspulse-${{ matrix.name }}:ci")
+
           echo "HEALTHCHECK : $hc"
+
           if [ "$hc" = "null" ]; then
             echo "::error::L'image ${{ matrix.name }} n'a pas de HEALTHCHECK"
             exit 1
