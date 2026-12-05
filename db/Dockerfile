@@ -4,6 +4,7 @@ FROM --platform=$BUILDPLATFORM golang:1.24.13-bookworm AS gosu-builder
 ARG TARGETOS
 ARG TARGETARCH
 
+# hadolint ignore=DL3008
 RUN apt-get update && apt-get install -y --no-install-recommends git ca-certificates \
     && rm -rf /var/lib/apt/lists/*
 
