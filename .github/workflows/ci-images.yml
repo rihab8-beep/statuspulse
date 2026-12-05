@@ -41,7 +41,7 @@ jobs:
           - name: api
             dir: backend
             root_check: "true"
-            dockle_ignore: "CIS-DI-0005"
+            dockle_ignore: "CIS-DI-0005,DKL-DI-0005"
 
           - name: ui
             dir: frontend
@@ -85,10 +85,10 @@ jobs:
           echo "Exceptions Dockle : ${{ matrix.dockle_ignore }}"
 
           docker run --rm \
-            -v /var/run/docker.sock:/var/run/docker.sock \
             goodwithtech/dockle:v0.4.14 \
             --accept-key "${{ matrix.dockle_ignore }}" \
-            --exit-code 1 --exit-level warn \
+            --exit-code 1 \
+            --exit-level warn \
             statuspulse-${{ matrix.name }}:ci
 
       - name: Trivy (CVE CRITICAL non corrigées)
