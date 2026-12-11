@@ -55,3 +55,42 @@ jobs:
             --log-opts="--all" \
             --redact=100 \
             --verbose .
+  actionlint:
+    name: Workflow Validation
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@08c6903cd8c0fde910a37f88322edcfb5dd907a8
+        with:
+          persist-credentials: false
+
+      - name: Install actionlint
+        shell: bash
+        run: |
+          set -euo pipefail
+
+          VERSION="1.7.12"
+          ARCHIVE="actionlint_${VERSION}_linux_amd64.tar.gz"
+          TMP_DIR=$(mktemp -d)
+
+          trap 'rm -rf "$TMP_DIR"' EXIT
+
+          cd "$TMP_DIR"
+
+          curl -fsSL \
+            "https://github.com/rhysd/actionlint/releases/download/v${VERSION}/${ARCHIVE}" \
+            -o "$ARCHIVE"
+
+          echo "8aca8db96f1b94770f1b0d72b6dddcb1ebb8123cb3712530b08cc387b349a3d8  $ARCHIVE" \
+            | sha256sum -c -
+
+          tar -xzf "$ARCHIVE"
+
+          sudo install -m 0755 actionlint /usr/local/bin/actionlint
+
+          actionlint -version
+
+      - name: Validate GitHub Actions workflows
+        run: actionlint -color
