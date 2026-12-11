@@ -1,0 +1,4 @@
+title = "StatusPulse Secret Detection Policy"
+
+[extend]
+useDefault = true
