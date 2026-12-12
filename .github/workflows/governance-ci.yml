@@ -55,6 +55,35 @@ jobs:
             --log-opts="--all" \
             --redact=100 \
             --verbose .
+      - name: Validate secret detection
+        shell: bash
+        run: |
+          set -euo pipefail
+
+          TEST_DIR=$(mktemp -d)
+          trap 'rm -rf "$TEST_DIR"' EXIT
+
+          printf 'github_token = "ghp_%s"\n' \
+            "$(openssl rand -hex 18)" \
+            > "$TEST_DIR/test-secret.txt"
+
+          RESULT=0
+
+          gitleaks dir "$TEST_DIR" \
+            --config "$PWD/.gitleaks.toml" \
+            --redact=100 \
+            --exit-code=42 \
+            > "$TEST_DIR/result.log" 2>&1 \
+            || RESULT=$?
+
+          cat "$TEST_DIR/result.log"
+
+          if [ "$RESULT" -ne 42 ]; then
+            echo "FAIL: Expected secret detection"
+            exit 1
+          fi
+
+          echo "PASS: Synthetic secret successfully detected"
   actionlint:
     name: Workflow Validation
     runs-on: ubuntu-24.04
@@ -94,3 +123,38 @@ jobs:
 
       - name: Validate GitHub Actions workflows
         run: actionlint -color
+      - name: Validate invalid workflow detection
+        shell: bash
+        run: |
+          set -euo pipefail
+
+          TEST_DIR=$(mktemp -d)
+          trap 'rm -rf "$TEST_DIR"' EXIT
+
+          cat > "$TEST_DIR/invalid.yml" <<'EOF'
+          name: Invalid workflow test
+          on: push
+          jobs:
+            test:
+              runs-on: ubuntu-latest
+              needs: nonexistent-job
+              steps:
+                - run: echo "Testing actionlint"
+          EOF
+
+          RESULT=0
+
+          actionlint "$TEST_DIR/invalid.yml" \
+            > "$TEST_DIR/result.log" 2>&1 \
+            || RESULT=$?
+
+          cat "$TEST_DIR/result.log"
+
+          if [ "$RESULT" -ne 1 ]; then
+            echo "FAIL: Expected workflow rejection"
+            exit 1
+          fi
+
+          grep -Fq '[job-needs]' "$TEST_DIR/result.log"
+
+          echo "PASS: Invalid workflow successfully detected"
