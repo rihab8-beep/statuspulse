@@ -1,0 +1,3 @@
+# Une règle n'est ignorée qu'avec une justification.
+# Format : - DLxxxx   # justification | auteur | date
+ignored: []
