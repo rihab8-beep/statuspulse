@@ -62,6 +62,8 @@ function formatDate(isoString) {
 
 function renderServices(services) {
   servicesGrid.innerHTML = '';
+
+  const previous = serviceSelect.value;
   serviceSelect.innerHTML = '';
 
   if (!services.length) {
