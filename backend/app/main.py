@@ -91,7 +91,7 @@ class ServiceCreate(BaseModel):
 
 
 class IncidentCreate(BaseModel):
-    service_id: int
+    service_id: int = Field(strict=True)
     title: str = Field(
         min_length=1,
         max_length=200,
