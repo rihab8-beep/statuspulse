@@ -153,3 +153,14 @@ def test_resolve_unknown_incident(client):
 
     assert response.status_code == 404
 
+def test_create_incident_rejects_boolean_service_id(client):
+    response = client.post(
+        "/incidents",
+        json={
+            "service_id": True,
+            "title": "Test incident",
+            "severity": "critical",
+        },
+    )
+
+    assert response.status_code == 400
