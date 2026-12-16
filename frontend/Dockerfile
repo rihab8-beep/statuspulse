@@ -4,18 +4,28 @@ LABEL org.opencontainers.image.title="statuspulse-ui"
 LABEL org.opencontainers.image.description="StatusPulse frontend"
 LABEL org.opencontainers.image.version="1.0.0"
 
+# Temporarily switch to root
+USER root
+
+# Upgrade the required package
+RUN apk upgrade --no-cache brotli-libs
+
+# Copy Nginx configuration
 COPY nginx/default.conf /etc/nginx/conf.d/default.conf
+
+# Copy entrypoint script
 COPY --chmod=755 docker-entrypoint.d/40-config.sh /docker-entrypoint.d/40-config.sh
+
+# Copy frontend files
 COPY src/ /usr/share/nginx/html/
 
 ENV API_URL=http://localhost:8000
 
-
-
-RUN apk upgrade --no-cache brotli-libs
-
+# Return to non-root user
 USER 101
+
 EXPOSE 8080
 
 HEALTHCHECK --interval=10s --timeout=5s --retries=5 \
     CMD ["sh", "-c", "wget -qO- http://localhost:8080/ || exit 1"]
+
