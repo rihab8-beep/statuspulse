@@ -176,7 +176,6 @@ async function loadDashboard() {
   }
 }
 
-
 async function apiError(res) {
   let msg = `Erreur API (${res.status})`;
 
@@ -192,7 +191,6 @@ async function apiError(res) {
 
   return msg;
 }
-
 
 async function handleCreateIncident(event) {
   event.preventDefault();
