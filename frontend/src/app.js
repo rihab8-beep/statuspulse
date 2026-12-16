@@ -180,8 +180,11 @@ async function apiError(res) {
   let msg = `Erreur API (${res.status})`;
   try {
     const data = await res.json();
+    
     if (data.error) msg = data.error;
+    
   } catch {}
+  
   return new Error(msg);
 }
 
