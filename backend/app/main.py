@@ -1,13 +1,14 @@
 import os
 from contextlib import asynccontextmanager
-from typing import Literal, Optional
+from typing import Any, Literal, cast
 
+import psycopg
 from fastapi import FastAPI, HTTPException
 from fastapi.exceptions import RequestValidationError
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import JSONResponse
 from psycopg.rows import dict_row
-from psycopg_pool import AsyncConnectionPool
+from psycopg_pool import AsyncConnectionPool, PoolTimeout
 from pydantic import BaseModel, Field
 from starlette.exceptions import HTTPException as StarletteHTTPException
 
@@ -63,7 +64,11 @@ app.add_middleware(
 # Format d'erreur du contrat (API.md) : {"error": "message"}
 @app.exception_handler(StarletteHTTPException)
 async def http_error_handler(_, exc: StarletteHTTPException):
-    return JSONResponse(status_code=exc.status_code, content={"error": str(exc.detail)})
+    return JSONResponse(
+        status_code=exc.status_code,
+        content={"error": str(exc.detail)},
+        headers=exc.headers,
+    )
 
 
 @app.exception_handler(RequestValidationError)
@@ -77,13 +82,21 @@ async def validation_error_handler(_, exc: RequestValidationError):
 
 
 class ServiceCreate(BaseModel):
-    name: str = Field(min_length=1, max_length=100)
+    name: str = Field(
+        min_length=1,
+        max_length=100,
+        pattern=r"^[^\x00]+$",
+    )
     current_status: ServiceStatus = "UP"
 
 
 class IncidentCreate(BaseModel):
-    service_id: int
-    title: str = Field(min_length=1, max_length=200)
+    service_id: int = Field(strict=True)
+    title: str = Field(
+        min_length=1,
+        max_length=200,
+        pattern=r"^[^\x00]+$",
+    )
     severity: Severity
 
 
@@ -103,13 +116,21 @@ async def refresh_service_status(cur, service_id) -> dict:
     return await cur.fetchone()
 
 
-@app.get("/health")
+@app.get(
+    "/health",
+    responses={
+        503: {"description": "Database unavailable"},
+    },
+)
 async def health():
     try:
         async with pool.connection() as conn:
             await conn.execute("SELECT 1")
-    except Exception:
-        raise HTTPException(status_code=503, detail="database unavailable")
+    except (psycopg.Error, PoolTimeout):
+        raise HTTPException(
+            status_code=503,
+            detail="database unavailable",
+        ) from None
     return {"status": "ok"}
 
 
@@ -120,7 +141,13 @@ async def list_services():
         return await cur.fetchall()
 
 
-@app.post("/services", status_code=201)
+@app.post(
+    "/services",
+    status_code=201,
+    responses={
+        400: {"description": "Invalid data"},
+    },
+)
 async def create_service(body: ServiceCreate):
     async with pool.connection() as conn:
         cur = await conn.execute(
@@ -131,8 +158,13 @@ async def create_service(body: ServiceCreate):
         return await cur.fetchone()
 
 
-@app.get("/incidents")
-async def list_incidents(service_id: Optional[int] = None):
+@app.get(
+    "/incidents",
+    responses={
+        400: {"description": "Invalid query parameter"},
+    },
+)
+async def list_incidents(service_id: int | None = None):
     query = "SELECT * FROM incidents"
     params: list = []
     if service_id is not None:
@@ -144,10 +176,16 @@ async def list_incidents(service_id: Optional[int] = None):
         return await cur.fetchall()
 
 
-@app.post("/incidents", status_code=201)
+@app.post(
+    "/incidents",
+    status_code=201,
+    responses={
+        400: {"description": "Invalid data"},
+        404: {"description": "Service not found"},
+    },
+)
 async def create_incident(body: IncidentCreate):
-    async with pool.connection() as conn:  # une seule transaction
-        async with conn.cursor() as cur:
+    async with pool.connection() as conn, conn.cursor() as cur:
             await cur.execute(
                 "SELECT id FROM services WHERE id = %s FOR UPDATE",
                 (body.service_id,),
@@ -159,28 +197,34 @@ async def create_incident(body: IncidentCreate):
                 "VALUES (%s, %s, %s, %s) RETURNING *",
                 (body.service_id, body.title, body.severity, INCIDENT_ACTIVE),
             )
-            incident = await cur.fetchone()
+            incident = cast(dict[str, Any], await cur.fetchone())
             service = await refresh_service_status(cur, body.service_id)
     return {**incident, "service_status": service["current_status"]}
 
 
-@app.patch("/incidents/{incident_id}/resolve")
+@app.patch(
+    "/incidents/{incident_id}/resolve",
+    responses={
+        400: {"description": "Invalid incident ID"},
+        409: {"description": "Incident already resolved"},
+        404: {"description": "Incident not found"},
+    },
+)
 async def resolve_incident(incident_id: int):
-    async with pool.connection() as conn:
-        async with conn.cursor() as cur:
+    async with pool.connection() as conn, conn.cursor() as cur:
             await cur.execute(
                 "SELECT * FROM incidents WHERE id = %s FOR UPDATE", (incident_id,)
             )
-            incident = await cur.fetchone()
+            incident = cast(dict[str, Any] | None, await cur.fetchone())
             if incident is None:
                 raise HTTPException(status_code=404, detail="incident not found")
             if incident["status"] == INCIDENT_RESOLVED:
-                raise HTTPException(status_code=400, detail="incident already resolved")
+                raise HTTPException(status_code=409, detail="incident already resolved")
             await cur.execute(
                 "UPDATE incidents SET status = %s, resolved_at = now() "
                 "WHERE id = %s RETURNING *",
                 (INCIDENT_RESOLVED, incident_id),
             )
-            incident = await cur.fetchone()
+            incident = cast(dict[str, Any], await cur.fetchone())
             service = await refresh_service_status(cur, incident["service_id"])
     return {**incident, "service_status": service["current_status"]}

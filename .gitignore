@@ -294,3 +294,14 @@ Thumbs.db
 *.log
 logs/
 npm-debug.log*
+__pycache__/
+*.pyc
+node_modules/
+
+# Schemathesis
+.schemathesis/
+backend/schemathesis-report/
+
+# Fichiers temporaires locaux
+/.gitignore.corrupted.bak
+/schemathesis-report/

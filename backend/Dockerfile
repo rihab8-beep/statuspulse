@@ -8,8 +8,13 @@ RUN pip install --no-cache-dir -r requirements.txt
 
 COPY app ./app
 
-RUN useradd --system --no-create-home api
-USER api
+RUN useradd --system --uid 10001 --no-create-home api
+
+USER 10001
 
 EXPOSE 8000
+
+HEALTHCHECK --interval=10s --timeout=5s --retries=5 \
+  CMD ["python", "-c", "import urllib.request; urllib.request.urlopen('http://localhost:8000/health')
+
 CMD ["uvicorn", "app.main:app", "--host", "0.0.0.0", "--port", "8000"]

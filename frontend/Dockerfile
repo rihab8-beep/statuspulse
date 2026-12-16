@@ -10,8 +10,12 @@ COPY src/ /usr/share/nginx/html/
 
 ENV API_URL=http://localhost:8000
 
+
+
+RUN apk upgrade --no-cache brotli-libs
+
 USER 101
 EXPOSE 8080
 
-HEALTHCHECK --interval=30s --timeout=3s --start-period=5s --retries=3 \
-  CMD wget -qO- http://127.0.0.1:8080/healthz || exit 1
+HEALTHCHECK --interval=10s --timeout=5s --retries=5 \
+    CMD ["sh", "-c", "wget -qO- http://localhost:8080/ || exit 1"]
