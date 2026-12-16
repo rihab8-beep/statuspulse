@@ -1,0 +1,79 @@
+
+name: Frontend CI - DevSecOps
+
+on:
+  push:
+    branches:
+      - main
+
+  pull_request:
+    branches:
+      - main
+
+jobs:
+  frontend-ci:
+    name: Frontend Quality and Security
+    runs-on: ubuntu-latest
+
+    defaults:
+      run:
+        working-directory: frontend
+
+    steps:
+      # 1. Retrieve source code
+      - name: Checkout repository
+        uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+
+      # 2. Setup Node.js
+      - name: Setup Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: frontend/package-lock.json
+
+      # 3. Install dependencies
+      - name: Install dependencies
+        run: npm ci
+
+      # 4. HTML validation
+      - name: HTMLHint
+        run: npx htmlhint "src/**/*.html"
+
+      # 5. CSS validation
+      - name: Stylelint
+        run: npx stylelint "src/**/*.css"
+
+      # 6. JavaScript validation
+      - name: ESLint
+        run: npx eslint "src/**/*.js"
+
+      # 7. Formatting validation
+      - name: Prettier
+        run: npx prettier --check .
+
+      # 8. Unit tests and coverage
+      - name: Run Vitest
+        run: npm test -- --coverage
+
+      # 9. Dependency security audit
+      - name: NPM Audit
+        run: npm audit
+
+      # 10. SonarQube analysis
+      - name: SonarQube Scan
+        uses: SonarSource/sonarqube-scan-action@v8
+        env:
+          SONAR_TOKEN: ${{ secrets.SONAR_TOKEN }}
+          SONAR_HOST_URL: ${{ secrets.SONAR_HOST_URL }}
+        with:
+          projectBaseDir: frontend
+
+      # 11. Quality Gate
+      - name: SonarQube Quality Gate
+        uses: SonarSource/sonarqube-quality-gate-action@v1
+        timeout-minutes: 5
+        env:
+          SONAR_TOKEN: ${{ secrets.SONAR_TOKEN }}
