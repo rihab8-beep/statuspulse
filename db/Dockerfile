@@ -1,5 +1,5 @@
 
-FROM --platform=$BUILDPLATFORM golang:1.24.13-bookworm AS gosu-builder
+FROM --platform=$BUILDPLATFORM golang:1.27.5-bookworm AS gosu-builder
 
 ARG TARGETOS
 ARG TARGETARCH
