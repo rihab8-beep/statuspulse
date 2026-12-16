@@ -184,7 +184,7 @@ async function apiError(res) {
     if (data.error) msg = data.error;
     
   } catch {}
-  
+      // Keep the default HTTP error message if the response is not valid JSON.
   return new Error(msg);
 }
 
