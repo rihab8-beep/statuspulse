@@ -1,20 +1,19 @@
-
-import js from "@eslint/js";
-import globals from "globals";
-import security from "eslint-plugin-security";
+import js from '@eslint/js';
+import globals from 'globals';
+import security from 'eslint-plugin-security';
 
 export default [
   {
-    ignores: ["node_modules/**", "coverage/**"],
+    ignores: ['node_modules/**', 'coverage/**'],
   },
 
   js.configs.recommended,
 
   {
-    files: ["src/*.js"],
+    files: ['src/*.js'],
     languageOptions: {
-      ecmaVersion: "latest",
-      sourceType: "module",
+      ecmaVersion: 'latest',
+      sourceType: 'module',
       globals: {
         ...globals.browser,
         ...globals.es2022,
@@ -26,16 +25,16 @@ export default [
     rules: {
       ...security.configs.recommended.rules,
 
-      "no-unused-vars": [
-        "error",
+      'no-unused-vars': [
+        'error',
         {
-          argsIgnorePattern: "^_",
+          argsIgnorePattern: '^_',
         },
       ],
 
-      "no-console": "warn",
-      "eqeqeq": "error",
-      "no-eval": "error",
+      'no-console': 'warn',
+      eqeqeq: 'error',
+      'no-eval': 'error',
     },
   },
 ];
