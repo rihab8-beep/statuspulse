@@ -1,0 +1,29 @@
+repos:
+  - repo: local
+    hooks:
+      - id: gitleaks
+        name: Gitleaks Secret Detection
+        entry: gitleaks git --pre-commit --staged --redact=100 --config=.gitleaks.toml
+        language: system
+        pass_filenames: false
+
+      - id: prettier
+        name: Prettier Frontend Formatting
+        entry: prettier --check
+        language: node
+        additional_dependencies:
+          - prettier@3.6.2
+        files: ^frontend/.*\.(js|css|html|json)$
+
+      - id: hadolint
+        name: Hadolint Dockerfile Linting
+        entry: hadolint
+        language: system
+        files: (^|/)Dockerfile$
+
+  - repo: https://github.com/astral-sh/ruff-pre-commit
+    rev: v0.11.13
+    hooks:
+      - id: ruff
+        name: Ruff Python Linting
+        files: ^backend/

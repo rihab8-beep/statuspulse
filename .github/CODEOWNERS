@@ -1,0 +1,29 @@
+# StatusPulse - Code Ownership
+# GitHub Free private repository: manual review policy.
+
+# Default owner
+* @rihab8-beep
+
+# Application components
+/backend/ @rihab8-beep
+/frontend/ @zineb1112
+/db/ @baymik-moh01
+
+# Docker and container security
+**/Dockerfile @safaesun
+/docker-compose.yml @safaesun @rihab8-beep
+
+# CI/CD workflows
+/.github/workflows/ @rihab8-beep
+/.github/workflows/governance-ci.yml @baymik-moh01
+/.github/workflows/dependency-review.yml @baymik-moh01
+/.github/workflows/scorecard.yml @baymik-moh01
+
+# Security and governance
+/.github/dependabot.yml @baymik-moh01
+/.gitleaks.toml @baymik-moh01
+/.pre-commit-config.yaml @baymik-moh01
+/docs/devsecops/governance.md @baymik-moh01
+
+# Protect ownership configuration
+/.github/CODEOWNERS @rihab8-beep @baymik-moh01
