@@ -101,6 +101,7 @@ function renderServices(services) {
     option.textContent = service.name;
     serviceSelect.appendChild(option);
   }
+  if (previous) serviceSelect.value = previous;
 }
 
 function renderIncidents(incidents, services) {
@@ -173,6 +174,15 @@ async function loadDashboard() {
   }
 }
 
+async function apiError(res) {
+  let msg = `Erreur API (${res.status})`;
+  try {
+    const data = await res.json();
+    if (data.error) msg = data.error;
+  } catch {}
+  return new Error(msg);
+}
+
 async function handleCreateIncident(event) {
   event.preventDefault();
 
@@ -211,7 +221,7 @@ async function handleCreateIncident(event) {
     });
 
     if (!res.ok) {
-      throw new Error(`Erreur API (${res.status})`);
+      throw await apiError(res);
     }
 
     incidentForm.reset();
@@ -246,7 +256,7 @@ async function handleResolveIncident(incidentId) {
     });
 
     if (!res.ok) {
-      throw new Error(`Erreur API (${res.status})`);
+      throw await apiError(res);
     }
 
     await loadDashboard();
@@ -259,3 +269,4 @@ incidentForm.addEventListener('submit', handleCreateIncident);
 refreshBtn.addEventListener('click', loadDashboard);
 
 loadDashboard();
+setInterval(loadDashboard, 10000);

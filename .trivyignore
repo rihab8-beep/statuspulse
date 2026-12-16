@@ -1,0 +1,2 @@
+# Une CVE n'est ignorée qu'avec une justification, l'auteur et la date de revue.
+# Format : CVE-XXXX-XXXXX  # justification | auteur | date
