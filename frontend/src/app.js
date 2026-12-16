@@ -176,17 +176,23 @@ async function loadDashboard() {
   }
 }
 
+
 async function apiError(res) {
   let msg = `Erreur API (${res.status})`;
+
   try {
     const data = await res.json();
-    
-    if (data.error) msg = data.error;
-    
-  } catch {}
-     console.error("HTTP 500 Internal Server Error");
-  return new Error(msg);
+
+    if (data.error) {
+      msg = data.error;
+    }
+  } catch {
+    msg = `Erreur API (${res.status})`;
+  }
+
+  return msg;
 }
+
 
 async function handleCreateIncident(event) {
   event.preventDefault();
