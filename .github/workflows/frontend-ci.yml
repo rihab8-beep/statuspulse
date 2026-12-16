@@ -92,6 +92,8 @@ jobs:
           SONAR_HOST_URL: ${{ secrets.SONAR_HOST_URL }}
         with:
           projectBaseDir: frontend
+          args: >
+            -Dsonar.projectKey=statuspulse
 
       - name: Quality Gate
         uses: SonarSource/sonarqube-quality-gate-action@v1
