@@ -8,8 +8,9 @@ RUN pip install --no-cache-dir -r requirements.txt
 
 COPY app ./app
 
-RUN useradd --system --no-create-home api
-USER api
+RUN useradd --system --uid 10001 --no-create-home api
+
+USER 10001
 
 EXPOSE 8000
 
