@@ -1,0 +1,35 @@
+name: Dependency Change Review
+
+on:
+  pull_request:
+    branches:
+      - main
+
+  push:
+    branches:
+      - feature/mohamed-ci-governance
+
+permissions:
+  contents: read
+
+jobs:
+  dependency-review:
+    name: Review Dependency Changes
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@08c6903cd8c0fde910a37f88322edcfb5dd907a8
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+
+      - name: Analyze dependency changes
+        shell: bash
+        env:
+          BASE_REF: ${{ github.event.pull_request.base.sha || 'origin/main' }}
+          HEAD_REF: ${{ github.event.pull_request.head.sha || github.sha }}
+        run: |
+          bash scripts/ci/dependency-review.sh \
+            "$BASE_REF" "$HEAD_REF"
