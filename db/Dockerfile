@@ -17,7 +17,7 @@ RUN go mod download \
        go build -trimpath -ldflags="-s -w" -o /gosu . \
     && chmod 755 /gosu
 
-FROM postgres:16
+FROM postgres:18
 
 COPY --from=gosu-builder /gosu /usr/local/bin/gosu
 COPY init.sql /docker-entrypoint-initdb.d/01-init.sql
