@@ -41,8 +41,8 @@ jobs:
         run: npm ci
 
       # 4. HTML validation
-      - name: HTMLHint
-        run: npx htmlhint "src/**/*.html"
+      - name: HTML Validation
+        run: npm run lint:html
 
       # 5. CSS validation
       - name: Stylelint
