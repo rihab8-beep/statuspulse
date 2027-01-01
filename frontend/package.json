@@ -177,10 +177,5 @@
     "write-file-atomic": "^7.0.1",
     "xml": "^1.0.1",
     "yocto-queue": "^0.1.0"
-  },
-    "overrides": {
-      "htmlhint": {
-        "glob": "^15.0.5"
-   }
- }
+  }
 }
