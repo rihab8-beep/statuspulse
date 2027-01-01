@@ -1,19 +1,24 @@
+
 <!doctype html>
 <html lang="fr">
   <head>
-    <meta charset="UTF-8" />
-    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-    <title>StatusPulse — État des services & incidents</title>
-    <link rel="stylesheet" href="style.css" />
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>StatusPulse — État des services &amp; incidents</title>
+    <link rel="stylesheet" href="style.css">
   </head>
   <body>
     <header class="topbar">
       <div class="container topbar-content">
         <div>
           <h1>StatusPulse</h1>
-          <p class="subtitle">Suivi opérationnel des services et historique des incidents</p>
+          <p class="subtitle">
+            Suivi opérationnel des services et historique des incidents
+          </p>
         </div>
-        <button id="refresh-btn" class="btn btn-secondary" type="button">Actualiser</button>
+        <button id="refresh-btn" class="btn btn-secondary" type="button">
+          Actualiser
+        </button>
       </div>
     </header>
 
@@ -28,8 +33,9 @@
       </section>
 
       <section class="split-section">
-        <div class="card" aria-labelledby="incident-form-heading">
+        <section class="card" aria-labelledby="incident-form-heading">
           <h2 id="incident-form-heading">Déclarer un incident</h2>
+
           <form id="incident-form" class="incident-form">
             <div class="form-group">
               <label for="service-select">Service concerné</label>
@@ -44,7 +50,7 @@
                 type="text"
                 placeholder="Ex. : Erreur 500 sur l'authentification"
                 required
-              />
+              >
             </div>
 
             <div class="form-group">
@@ -56,17 +62,21 @@
               </select>
             </div>
 
-            <button type="submit" class="btn btn-primary">Enregistrer l'incident</button>
+            <button type="submit" class="btn btn-primary">
+              Enregistrer l'incident
+            </button>
           </form>
-        </div>
+        </section>
 
-        <div class="card" aria-labelledby="incidents-heading">
+        <section class="card" aria-labelledby="incidents-heading">
           <h2 id="incidents-heading">Journal des incidents</h2>
           <div id="incidents-list" class="incidents-list"></div>
-        </div>
+        </section>
       </section>
     </main>
+
     <script src="config.js"></script>
     <script src="app.js"></script>
   </body>
 </html>
+
