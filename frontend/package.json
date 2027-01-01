@@ -178,9 +178,9 @@
     "xml": "^1.0.1",
     "yocto-queue": "^0.1.0"
   },
-  "overrides": {
-    "htmlhint": {
-      "glob": "14.0.6"
-    }
-  }
+    "overrides": {
+      "htmlhint": {
+        "glob": "^15.0.5"
+   }
+ }
 }
