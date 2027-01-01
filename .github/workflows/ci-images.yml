@@ -52,7 +52,7 @@ jobs:
 
     steps:
       - name: Checkout du dépôt
-        uses: actions/checkout@v4
+        uses: actions/checkout@v7
 
       - name: Vérifier la présence du Dockerfile
         id: exists
