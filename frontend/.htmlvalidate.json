@@ -3,6 +3,7 @@
   "rules": {
     "doctype-style": "off",
     "attr-quotes": "off",
-    "no-trailing-whitespace": "off"
+    "no-trailing-whitespace": "off",
+    "void-style": ["error", { "style": "selfclosing" }]
   }
 }
