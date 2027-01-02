@@ -1,0 +1,12 @@
+aws_region        = "eu-west-3"
+project_name      = "statuspulse"
+
+github_repository = "rihab8-beep/statuspulse"
+github_branch     = "main"
+
+rds_secret_arn    = "ARN_SECRET_SAFAE"
+ecr_repository_arn = "ARN_ECR_RIHAB"
+ecs_service_arn    = "ARN_ECS_RIHAB"
+
+notification_email = "TON_EMAIL"
+budget_limit       = 10
