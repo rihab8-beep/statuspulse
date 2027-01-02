@@ -1,0 +1,10 @@
+# Terraform
+**/.terraform/*
+*.tfstate
+*.tfstate.*
+*.tfplan
+*.tfplan.*
+**/terraform.tfvars
+**/*.tfvars
+!**/terraform.tfvars.example
+*.tfvars.json
